@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Wild West Wheel — Try Your Luck</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Rye&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    :root{
+      --sky1:#0b0e19; --sky2:#1b2645; --dusk1:#6b2c1a; --dusk2:#c26d2b;
+      --wood1:#5c3a22; --wood2:#3e2718;
+      --ring:#2a1c12;
+      --gold1:#ffd460; --gold2:#e6a53a;
+      --text:#fff3e2; --muted:#e1c6a3;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; color:var(--text);
+      font-family:Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: linear-gradient(180deg, var(--sky1) 0%, var(--sky2) 32%, var(--dusk1) 70%, var(--dusk2) 100%);
+      overflow-x:hidden;
+    }
+    .app{min-height:100%; display:flex; flex-direction:column; align-items:center; padding:20px; gap:16px;}
+
+    header{text-align:center; margin-top:8px;}
+    h1{
+      margin:0;
+      font-family:"Rye", system-ui;
+      font-size:clamp(28px, 4.8vw, 52px);
+      letter-spacing:.5px; color:#ffe9c8;
+      text-shadow:0 2px 0 rgba(0,0,0,.5), 0 6px 28px rgba(255,180,86,.35);
+    }
+    .sub{ margin-top:6px; color:var(--muted); font-size:14px; text-shadow:0 1px 0 rgba(0,0,0,.35); }
+
+    .board{
+      width:min(96vw, 820px);
+      border-radius:18px; padding:18px;
+      background:
+        repeating-linear-gradient(90deg, rgba(0,0,0,.06) 0 4px, rgba(0,0,0,0) 4px 120px),
+        linear-gradient(180deg, rgba(255,255,255,.06), rgba(0,0,0,.18)),
+        linear-gradient(180deg, var(--wood1), var(--wood2));
+      border:1px solid rgba(0,0,0,.35);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.15), 0 10px 40px rgba(0,0,0,.6);
+    }
+
+    .stage{
+      position:relative; width:min(92vw, 560px); aspect-ratio:1/1;
+      display:grid; place-items:center; margin:10px auto;
+      filter: drop-shadow(0 10px 40px rgba(0,0,0,.55));
+    }
+
+    /* Pointer */
+    .pointer{
+      position:absolute; top:-10px; left:50%; transform:translateX(-50%); z-index:10;
+      width:0;height:0; border-left:18px solid transparent; border-right:18px solid transparent;
+      border-bottom:34px solid var(--gold2);
+      filter: drop-shadow(0 3px 4px rgba(0,0,0,.6));
+    }
+    .pointer::after{
+      content:""; position:absolute; left:50%; top:8px; transform:translateX(-50%);
+      width:12px;height:12px;border-radius:50%;
+      background: radial-gradient(circle at 30% 30%, #ffffff, #ffd460 60%, #c98b3c 100%);
+      box-shadow:0 0 0 3px rgba(0,0,0,.25);
+    }
+
+    /* Wheel container (rotates) */
+    .wheel{
+      position:relative; width:100%; height:100%; border-radius:50%;
+      border:16px solid var(--ring);
+      box-shadow: inset 0 0 0 8px rgba(255,255,255,.06), inset 0 0 90px rgba(0,0,0,.38), 0 22px 70px rgba(0,0,0,.7);
+      overflow:hidden;
+      transition: transform 6.2s cubic-bezier(.08,.8,.12,1);
+    }
+    .wheel svg{ width:100%; height:100%; display:block; }
+    .spinning{ pointer-events:none; }
+
+    .panel{ margin-top:10px; display:flex; flex-direction:column; align-items:center; gap:12px; }
+    .spin-btn{
+      appearance:none; border:none; cursor:pointer; padding:14px 28px; border-radius:14px;
+      font-weight:900; letter-spacing:.4px; color:#3a220e; font-size:16px; font-family:"Rye", Inter, sans-serif;
+      background: linear-gradient(180deg, var(--gold1), var(--gold2));
+      box-shadow: 0 10px 24px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.6);
+      border:1px solid rgba(0,0,0,.35);
+      transition: transform .15s ease, box-shadow .15s ease, opacity .2s ease;
+      text-shadow:0 1px 0 rgba(255,255,255,.6);
+    }
+    .spin-btn:hover{ transform: translateY(-1px); box-shadow: 0 14px 28px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.7); }
+    .spin-btn:active{ transform: translateY(0); }
+    /* Locked look (after attempt used) */
+    .spin-btn.locked{
+      opacity:.7; filter:saturate(.6);
+      cursor:not-allowed;
+    }
+
+    .result{
+      width:min(96vw, 820px);
+      border-radius:16px;
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(0,0,0,.18)), linear-gradient(180deg, #3c2618, #2d1c12);
+      border:1px solid rgba(0,0,0,.35);
+      padding:16px 18px; display:flex; flex-direction:column; gap:10px;
+      box-shadow: 0 12px 36px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.06);
+    }
+    .result.hidden{ display:none; }
+    .result h3{
+      margin:0 0 6px 0; font-size:18px; font-weight:900; letter-spacing:.4px; color:#ffe7c2;
+      text-shadow:0 1px 0 rgba(0,0,0,.6);
+      font-family:"Rye", Inter, sans-serif;
+    }
+    .prize{ display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; color:#ffe9c8; font-size:14px; }
+    .badge{
+      display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border-radius:999px; font-weight:800;
+      background:rgba(255,212,128,.14); border:1px solid rgba(255,212,128,.35);
+      color:#ffe7bb;
+    }
+    .code{
+      display:inline-block; padding:8px 12px; border-radius:10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-weight:900; letter-spacing:.5px; color:#2a160b;
+      background:linear-gradient(180deg,#ffe8a8,#ffd460); border:1px solid rgba(0,0,0,.25);
+      text-shadow:0 1px 0 rgba(255,255,255,.6);
+    }
+    .links{ display:flex; gap:10px; flex-wrap:wrap; margin-top:4px; }
+    .link{
+      color:#2a160b; text-decoration:none; font-weight:900; font-family:"Rye", Inter, sans-serif;
+      background:linear-gradient(180deg, var(--gold1), var(--gold2)); padding:8px 12px; border-radius:12px;
+      border:1px solid rgba(0,0,0,.35); text-shadow:0 1px 0 rgba(255,255,255,.6);
+      box-shadow: 0 8px 20px rgba(0,0,0,.45);
+    }
+    footer{ margin-top:auto; color:#f0d7b5; font-size:12px; opacity:.85; text-align:center; text-shadow:0 1px 0 rgba(0,0,0,.4); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>Try Your Luck</h1>
+      <div class="sub">Spin the Wild West Wheel — 8 segments — The arrow shows the result</div>
+    </header>
+
+    <div class="board">
+      <div class="stage">
+        <div class="pointer" aria-hidden="true"></div>
+
+        <div class="wheel" id="wheel">
+          <!-- The whole wheel is pure SVG -->
+          <svg id="wheelSvg" viewBox="0 0 1000 1000" aria-label="Wheel of Fortune"></svg>
+        </div>
+      </div>
+
+      <div class="panel">
+        <button class="spin-btn" id="spinBtn" aria-disabled="false">Spin</button>
+        <!-- No links shown before result -->
+      </div>
+    </div>
+
+    <div class="result hidden" id="resultBox">
+      <h3 id="resultTitle">Result</h3>
+      <div class="prize" id="prizeBox"></div>
+      <div class="links" id="linksBox"></div>
+    </div>
+
+    <footer>18+ Promotional game. Please play responsibly.</footer>
+  </div>
+
+  <script>
+    // One-spin gate (persistent) with localStorage + cookie fallback
+    const ATTEMPT_KEY = 'ww_wheel_attempt_v1';
+    function attemptUsed(){
+      try { return localStorage.getItem(ATTEMPT_KEY) === '1'; }
+      catch(e){ return document.cookie.split('; ').includes(ATTEMPT_KEY + '=1'); }
+    }
+    function markAttemptUsed(){
+      try { localStorage.setItem(ATTEMPT_KEY, '1'); }
+      catch(e){ document.cookie = ATTEMPT_KEY + '=1; max-age=31536000; path=/'; }
+    }
+
+    // Links (only shown after a winning result)
+    const MY_LINK = 'https://neoxet.com';
+    const SEG_LINKS = ['', '', '', '', '', '', '', '']; // optional: different links per segment
+    const getSegLink = i => SEG_LINKS[i] || `${MY_LINK}?seg=${i+1}`;
+
+    // Segments (1..8) — only 1 and 2 are winners
+    const segments = [
+      { title: "Mystery Bonus",  sub: "$1500", winner: true,  code: 'NEO' },
+      { title: "Mystery Bonus",  sub: "$4500", winner: true,  code: 'PRK' },
+      { title: "Apple Gift Card",  sub: "$75",   winner: false },
+      { title: "Apple Gift Card",  sub: "$700",  winner: false },
+      { title: "Apple Gift Card",  sub: "$450",  winner: false },
+      { title: "Amazon Gift Card", sub: "$500",  winner: false },
+      { title: "Apple Gift Card",  sub: "$200",  winner: false },
+      { title: "Empty",            sub: "No prize", winner: false }
+    ];
+
+    const colors = ['#e2b659','#cda667','#8d6b3d','#a6533f','#6f8f74','#5e7f9f','#9c5a84','#323232'];
+
+    // Geometry (viewBox 0..1000)
+    const cx = 500, cy = 500;
+    const rOuter = 480; // outer radius
+    const rInner = 180; // inner radius
+    const rText  = 355; // text radius
+    const maxChipArcRatio = 0.78;
+
+    // Rotation
+    let spinning = false;
+    let currentRotation = 0;
+    const wheel = document.getElementById('wheel');
+    const svg = document.getElementById('wheelSvg');
+
+    // Result elements
+    const spinBtn = document.getElementById('spinBtn');
+    const resultBox = document.getElementById('resultBox');
+    const resultTitle = document.getElementById('resultTitle');
+    const prizeBox = document.getElementById('prizeBox');
+    const linksBox = document.getElementById('linksBox');
+
+    // Utils
+    const toRad = d => d * Math.PI / 180;
+    const mod = (n, m) => ((n % m) + m) % m;
+
+    function polar(r, deg){
+      const a = toRad(deg);
+      return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+    }
+
+    function wedgePath(a0, a1){
+      const [x0,y0]   = polar(rOuter, a0);
+      const [x1,y1]   = polar(rOuter, a1);
+      const [xi1,yi1] = polar(rInner, a1);
+      const [xi0,yi0] = polar(rInner, a0);
+      const largeArc = (Math.abs(a1 - a0) > 180) ? 1 : 0;
+      return `M ${x0} ${y0} A ${rOuter} ${rOuter} 0 ${largeArc} 1 ${x1} ${y1} L ${xi1} ${yi1} A ${rInner} ${rInner} 0 ${largeArc} 0 ${xi0} ${yi0} Z`;
+    }
+
+    function drawWheel(){
+      svg.innerHTML = '';
+
+      // defs first
+      const defs = document.createElementNS('http://www.w3.org/2000/svg','defs');
+      defs.innerHTML = `
+        <radialGradient id="shine" cx="30%" cy="25%" r="60%">
+          <stop offset="0%" stop-color="rgba(255,255,255,0.18)"/>
+          <stop offset="100%" stop-color="rgba(255,255,255,0)"/>
+        </radialGradient>
+        <radialGradient id="hubGrad" cx="30%" cy="30%" r="70%">
+          <stop offset="0%" stop-color="#ffe4ae"/>
+          <stop offset="55%" stop-color="#e7b461"/>
+          <stop offset="80%" stop-color="#c98b3c"/>
+          <stop offset="100%" stop-color="#7b4717"/>
+        </radialGradient>`;
+      svg.appendChild(defs);
+
+      const gSegs = document.createElementNS('http://www.w3.org/2000/svg','g');
+      svg.appendChild(gSegs);
+
+      const gDiv = document.createElementNS('http://www.w3.org/2000/svg','g');
+      gDiv.setAttribute('stroke','rgba(255,255,255,0.45)');
+      gDiv.setAttribute('stroke-width','2');
+      gDiv.setAttribute('stroke-linecap','round');
+      svg.appendChild(gDiv);
+
+      for (let i=0; i<8; i++){
+        const center = -90 + i * 45;
+        const a0 = center - 22.5;
+        const a1 = center + 22.5;
+
+        const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+        path.setAttribute('d', wedgePath(a0, a1));
+        path.setAttribute('fill', colors[i]);
+        path.setAttribute('data-seg', (i+1).toString());
+        gSegs.appendChild(path);
+
+        const [xB,yB] = polar(rOuter, a1);
+        const [xBi,yBi] = polar(rInner, a1);
+        const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+        line.setAttribute('x1', xBi); line.setAttribute('y1', yBi);
+        line.setAttribute('x2', xB);  line.setAttribute('y2', yB);
+        gDiv.appendChild(line);
+      }
+
+      const glow = document.createElementNS('http://www.w3.org/2000/svg','circle');
+      glow.setAttribute('cx', cx); glow.setAttribute('cy', cy); glow.setAttribute('r', rOuter);
+      glow.setAttribute('fill', 'url(#shine)');
+      svg.appendChild(glow);
+
+      for (let i=0; i<8; i++){
+        addLabel(i, segments[i].title, segments[i].sub);
+      }
+
+      // Hub (neutral)
+      const hub = document.createElementNS('http://www.w3.org/2000/svg','circle');
+      hub.setAttribute('cx', cx); hub.setAttribute('cy', cy); hub.setAttribute('r', 150);
+      hub.setAttribute('fill', 'url(#hubGrad)');
+      hub.setAttribute('stroke', '#28170c');
+      hub.setAttribute('stroke-width', '18');
+      svg.appendChild(hub);
+
+      const hubText = document.createElementNS('http://www.w3.org/2000/svg','text');
+      hubText.setAttribute('x', cx);
+      hubText.setAttribute('y', cy + 8);
+      hubText.setAttribute('text-anchor', 'middle');
+      hubText.setAttribute('font-family', 'Rye, Inter, sans-serif');
+      hubText.setAttribute('font-size', '42');
+      hubText.setAttribute('fill', '#3a220e');
+      hubText.textContent = 'SPIN';
+      svg.appendChild(hubText);
+    }
+
+    function addLabel(index, title, sub){
+      const center = -90 + index * 45;
+      const [x,y] = polar(rText, center);
+
+      const g = document.createElementNS('http://www.w3.org/2000/svg','g');
+      g.setAttribute('transform', `translate(${x}, ${y})`);
+      g.setAttribute('pointer-events', 'none');
+      svg.appendChild(g);
+
+      const rect = document.createElementNS('http://www.w3.org/2000/svg','rect');
+      rect.setAttribute('rx', '16'); rect.setAttribute('ry', '16');
+      rect.setAttribute('fill', 'rgba(41,25,15,0.92)');
+      rect.setAttribute('stroke', 'rgba(255,212,128,.35)');
+      rect.setAttribute('stroke-width', '2');
+      rect.setAttribute('x', -10); rect.setAttribute('y', -10);
+      rect.setAttribute('width', 20); rect.setAttribute('height', 20);
+      g.appendChild(rect);
+
+      const t1 = document.createElementNS('http://www.w3.org/2000/svg','text');
+      t1.setAttribute('text-anchor','middle');
+      t1.setAttribute('font-family','Rye, Inter, sans-serif');
+      t1.setAttribute('font-size','42');
+      t1.setAttribute('fill','#ffe9c8');
+      t1.setAttribute('paint-order','stroke');
+      t1.setAttribute('stroke','rgba(0,0,0,.85)');
+      t1.setAttribute('stroke-width','8');
+      t1.textContent = title;
+      g.appendChild(t1);
+
+      const t2 = document.createElementNS('http://www.w3.org/2000/svg','text');
+      t2.setAttribute('text-anchor','middle');
+      t2.setAttribute('font-family','Inter, system-ui, sans-serif');
+      t2.setAttribute('font-weight','800');
+      t2.setAttribute('font-size','34');
+      t2.setAttribute('fill','#ffe1b0');
+      t2.setAttribute('paint-order','stroke');
+      t2.setAttribute('stroke','rgba(0,0,0,.85)');
+      t2.setAttribute('stroke-width','6');
+      t2.textContent = sub;
+      g.appendChild(t2);
+
+      const arcLen = rText * toRad(45);
+      const maxWidth = arcLen * maxChipArcRatio;
+
+      requestAnimationFrame(()=>{
+        const b1 = t1.getBBox();
+        const b2 = t2.getBBox();
+        const padX = 24, padY = 12, gap = 6;
+
+        const width = Math.max(b1.width, b2.width);
+        const height = b1.height + gap + b2.height;
+
+        let scale = 1;
+        if (width + padX*2 > maxWidth) {
+          scale = (maxWidth) / (width + padX*2);
+        }
+        g.setAttribute('transform', `translate(${x}, ${y}) scale(${scale})`);
+
+        const y1 = -height/2 + b1.height;
+        const y2 = y1 + gap + b2.height - 4;
+        t1.setAttribute('x','0'); t1.setAttribute('y', y1.toFixed(2));
+        t2.setAttribute('x','0'); t2.setAttribute('y', y2.toFixed(2));
+
+        rect.setAttribute('x', (-width/2 - padX).toFixed(2));
+        rect.setAttribute('y', (-height/2 - padY).toFixed(2));
+        rect.setAttribute('width', (width + padX*2).toFixed(2));
+        rect.setAttribute('height', (height + padY*2).toFixed(2));
+      });
+    }
+
+    // Draw once
+    drawWheel();
+
+    // Spin logic + one-spin gate
+    function spin(){
+      // Gate: prevent second spin
+      if (attemptUsed()){
+        showInfo("Your attempt has already been used.");
+        return;
+      }
+
+      if (spinning) return;
+      spinning = true;
+
+      // Mark attempt immediately to block any further tries
+      markAttemptUsed();
+      updateAttemptUI();
+
+      // Temporarily disable during animation to prevent double click
+      spinBtn.disabled = true;
+      wheel.classList.add('spinning');
+      resultBox.classList.add('hidden');
+
+      // Winner strictly 1 or 2 (indices 0 or 1)
+      const winnerIndex = Math.random() < 0.5 ? 0 : 1;
+
+      const targetMod = mod(-winnerIndex * 45, 360);
+      const currentMod = mod(currentRotation, 360);
+      const extraTurns = 6 + Math.floor(Math.random() * 3);
+      const deltaToTarget = mod(targetMod - currentMod, 360);
+      const spinDegrees = deltaToTarget + 360 * extraTurns;
+      const finalRotation = currentRotation + spinDegrees;
+
+      wheel.style.transform = `rotate(${finalRotation}deg)`;
+
+      wheel.addEventListener('transitionend', () => {
+        currentRotation = finalRotation;
+        onSpinEnd(winnerIndex);
+        spinning = false;
+        wheel.classList.remove('spinning');
+        // After animation, restore button "locked" but clickable for message
+        spinBtn.disabled = false;
+        updateAttemptUI();
+      }, { once: true });
+    }
+
+    function onSpinEnd(index){
+      const seg = segments[index];
+      prizeBox.innerHTML = "";
+      linksBox.innerHTML = "";
+
+      if (seg.winner){
+        resultTitle.textContent = "Congratulations! You won 🎉";
+
+        // 1) Domain
+        prizeBox.appendChild(make('span','badge','Domain: neoxet.com'));
+
+        // 2) PROMO + amount + code
+        const promoLine = document.createElement('span');
+        promoLine.className = 'badge';
+        promoLine.textContent = `PROMO ${seg.sub} — `;
+        const codeEl = document.createElement('span');
+        codeEl.className = 'code';
+        codeEl.textContent = seg.code.toUpperCase();
+        prizeBox.appendChild(promoLine);
+        prizeBox.appendChild(codeEl);
+
+        // 3) Button
+        const a = document.createElement('a');
+        a.href = getSegLink(index); a.target = "_blank"; a.rel = "noopener";
+        a.className = 'link'; a.textContent = 'Go to website';
+        linksBox.appendChild(a);
+      } else {
+        resultTitle.textContent = "Sorry, no prize this time";
+        prizeBox.appendChild(make('span', null, `${seg.title} • ${seg.sub}`));
+      }
+
+      resultBox.classList.remove('hidden');
+      window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+    }
+
+    function showInfo(msg){
+      resultTitle.textContent = "Notice";
+      prizeBox.innerHTML = "";
+      prizeBox.appendChild(make('span', null, msg));
+      linksBox.innerHTML = "";
+      resultBox.classList.remove('hidden');
+    }
+
+    function make(tag, cls, text){
+      const el = document.createElement(tag);
+      if (cls) el.className = cls;
+      if (text) el.textContent = text;
+      return el;
+    }
+
+    function updateAttemptUI(){
+      const used = attemptUsed();
+      spinBtn.classList.toggle('locked', used);
+      spinBtn.setAttribute('aria-disabled', used ? 'true' : 'false');
+      spinBtn.textContent = used ? 'Attempt used' : 'Spin';
+    }
+
+    // Init: lock button if attempt was already used earlier
+    updateAttemptUI();
+
+    // Button
+    document.getElementById('spinBtn').addEventListener('click', spin);
+
+    // Fallback for browsers without CSS aspect-ratio
+    (function(){
+      if (!window.CSS || !CSS.supports('aspect-ratio: 1 / 1')) {
+        const stage = document.querySelector('.stage');
+        const fit = () => { if (stage) stage.style.height = stage.offsetWidth + 'px'; };
+        window.addEventListener('resize', fit, { passive: true });
+        fit();
+      }
+    })();
+  </script>
+</body>
+</html>
